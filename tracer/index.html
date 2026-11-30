@@ -138,7 +138,7 @@ const F=()=>films[cur];
 const mmpp=f=>((f&&f.spacing)||+$('mmpp').value||0.0148)/(f&&f.mag?f.mag:1);
 const plen=p0=>{const p=catmull(p0,8);let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L};
 
-function hints(){const t={auto:($('start').value==='c'?'Click the cusp tip or incisal edge, then the canal orifice (a straight access line), then the apex: the path follows the canal. ':'Click the orifice, then the apex: the path follows the canal. ')+'Click extra points to steer it.',trace:'Click points, or press and drag along the canal from orifice to apex; the line bends smoothly through them. Scroll to zoom, hold Shift and drag to pan.',marker:'Click a fixed radiopaque marker on the sensor edge. It lines the films up.',cal:'Click both ends of an object of known length, then enter its length.',pan:'Drag to move the film. Scroll or use + and − to zoom.'};$('hint').textContent=F()?t[mode]:'Add JPG or DICOM files from your sensor software, or load the sample.'}
+function hints(){const t={auto:($('start').value==='c'?'Click the cusp tip or incisal edge, then the apex. The app finds the orifice, runs a straight line from it to the cusp and follows the canal to the apex. If the orifice ring is in the wrong place, click the right spot on the canal. ':'Click the orifice, then the apex: the path follows the canal. ')+'Click extra points to steer it.',trace:'Click points, or press and drag along the canal from orifice to apex; the line bends smoothly through them. Scroll to zoom, hold Shift and drag to pan.',marker:'Click a fixed radiopaque marker on the sensor edge. It lines the films up.',cal:'Click both ends of an object of known length, then enter its length.',pan:'Drag to move the film. Scroll or use + and − to zoom.'};$('hint').textContent=F()?t[mode]:'Add JPG or DICOM files from your sensor software, or load the sample.'}
 
 function resize(){const r=viewer.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
 function fit(){const f=F();if(!f)return;const r=viewer.getBoundingClientRect();view.s=Math.min(r.width/f.w,r.height/f.h)*.96;view.x=(r.width-f.w*view.s)/2;view.y=(r.height-f.h*view.s)/2;draw()}
@@ -152,6 +152,7 @@ function draw(){
     ctx.strokeStyle=col(n);ctx.fillStyle=col(n);ctx.lineWidth=n===active?lw*1.4:lw;ctx.globalAlpha=n===active?1:.75;
     ctx.beginPath();catmull(p,8).forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();
     p.forEach((q,i)=>{ctx.beginPath();ctx.arc(q[0],q[1],(i===0||i===p.length-1?4:2.5)/view.s,0,7);ctx.fill()});
+    const O=f.ori&&f.ori[n];if(O&&O.full[O.ori]){const q=O.full[O.ori];ctx.lineWidth=lw;ctx.beginPath();ctx.arc(q[0],q[1],8/view.s,0,7);ctx.stroke();ctx.font=`${12/view.s}px Geist`;ctx.fillText('orifice',q[0]+10/view.s,q[1]+4/view.s)}
     if(p.length){const q=p[p.length-1];ctx.font=`${13/view.s}px Geist`;ctx.fillText(n,q[0]+7/view.s,q[1]-7/view.s)}
   }
   ctx.globalAlpha=1;
@@ -212,7 +213,15 @@ cv.addEventListener('pointerdown',e=>{const f=F();if(!f)return;cv.setPointerCapt
   if(mode==='pan'||e.shiftKey||e.button===1){drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};return}
   const p=toImg(e);if(p[0]<0||p[1]<0||p[0]>f.w||p[1]>f.h)return;
   if(mode==='auto'){if(!active){active=Object.keys(f.canals)[0]||'MB'}const c=(f.canals[active]=f.canals[active]||[]);const w=(f.way=f.way||{})[active]=(f.way[active]||[]);
-    if(!c.length){c.push(p.map(v=>+v.toFixed(1)));w.push(1)}else if(w.length===1&&$('start').value==='c'){const q=c[0],n=Math.max(1,Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])*mmpp(f)/0.3));for(let i=1;i<=n;i++)c.push([+(q[0]+(p[0]-q[0])*i/n).toFixed(1),+(q[1]+(p[1]-q[1])*i/n).toFixed(1)]);w.push(c.length)}else{const seg=liveWire(f,c.at(-1),p);c.push(...seg.slice(1));w.push(c.length)}}
+    const O=(f.ori=f.ori||{})[active];let near=-1;
+    if(O&&w.length===2){let bd=1.0/mmpp(f);O.full.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(i>0&&i<O.full.length-1&&d<bd){bd=d;near=i}})}
+    if(!c.length){c.push(p.map(v=>+v.toFixed(1)));w.push(1)}
+    else if(w.length===1&&$('start').value==='c'){const r=crownTrace(f,c[0],p.map(v=>+v.toFixed(1)));c.length=0;c.push(...r.pts);w.push(c.length);f.ori[active]={full:r.full,ori:r.ori}}
+    else if(near>=0){const r=straightThen(f,c[0],O.full,near);c.length=0;c.push(...r.pts);w[1]=c.length;O.ori=near}
+    else if(O&&w.length===2&&(()=>{const a=c[0],b=c.at(-1),t=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/((b[0]-a[0])**2+(b[1]-a[1])**2||1);return t>0.05&&t<0.9})()){
+      /* a click in the chamber or crown: the orifice is higher than found; trace again from there */
+      const q=snapAcross(f,p,c[0],c.at(-1)),canal=liveWire(f,q,c.at(-1)),both=[c[0],...canal],r=straightThen(f,c[0],both,1);c.length=0;c.push(...r.pts);w[1]=c.length;f.ori[active]={full:both,ori:1}}
+    else{const seg=liveWire(f,c.at(-1),p);c.push(...seg.slice(1));w.push(c.length)}}
   else if(mode==='trace'){if(!active){active=Object.keys(f.canals)[0]||'MB';f.canals[active]=f.canals[active]||[]}(f.canals[active]=f.canals[active]||[]).push(p.map(v=>+v.toFixed(1)));sketch=true}
   else if(mode==='marker')f.marker=p.map(v=>+v.toFixed(1));
   else if(mode==='cal'){if(f.cal){f.cal=null;calPts=[]}calPts.push(p);if(calPts.length===2){f.cal={a:calPts[0],b:calPts[1]};calPts=[];askCal(f)}}
@@ -225,9 +234,9 @@ cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientR
 const zoom=k=>{const r=viewer.getBoundingClientRect(),mx=r.width/2,my=r.height/2;view.x=mx-(mx-view.x)*k;view.y=my-(my-view.y)*k;view.s*=k;draw()};
 $('zin').onclick=()=>zoom(1.4);$('zout').onclick=()=>zoom(1/1.4);$('fit').onclick=fit;
 $('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));calPts=[];draw()};
-$('undo').onclick=()=>{const f=F();if(!(f&&active&&f.canals[active]))return renderAll();const w=f.way?.[active];if(w&&w.length&&w.at(-1)===f.canals[active].length){w.pop();f.canals[active].length=w.length?w.at(-1):0}else f.canals[active].pop();renderAll()};
+$('undo').onclick=()=>{const f=F();if(!(f&&active&&f.canals[active]))return renderAll();const w=f.way?.[active];if(w&&w.length&&w.at(-1)===f.canals[active].length){w.pop();f.canals[active].length=w.length?w.at(-1):0;if(w.length<2&&f.ori)delete f.ori[active]}else f.canals[active].pop();renderAll()};
 $('start').onchange=hints;
-$('clr').onclick=()=>{const f=F();if(f&&active){f.canals[active]=[];if(f.way)f.way[active]=[];if(f.pol)delete f.pol[active]}renderAll()};
+$('clr').onclick=()=>{const f=F();if(f&&active){f.canals[active]=[];if(f.way)f.way[active]=[];if(f.pol)delete f.pol[active];if(f.ori)delete f.ori[active]}renderAll()};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Backspace'||(e.key==='z'&&(e.metaKey||e.ctrlKey))){e.preventDefault();$('undo').click()}});
 
 function askCal(f){const d=Math.hypot(f.cal.b[0]-f.cal.a[0],f.cal.b[1]-f.cal.a[1]);
@@ -254,6 +263,35 @@ function grayOf(f){if(f.gray)return f.gray;const c=document.createElement('canva
 function blur(a,W,H,s){const r=Math.ceil(3*s),k=[];for(let i=-r;i<=r;i++)k.push(Math.exp(-.5*(i/s)**2));const S=k.reduce((x,y)=>x+y),t=new Float32Array(W*H),o=new Float32Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let j=-r;j<=r;j++)v+=k[j+r]*a[y*W+Math.min(W-1,Math.max(0,x+j))];t[y*W+x]=v/S}
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let j=-r;j<=r;j++)v+=k[j+r]*t[Math.min(H-1,Math.max(0,y+j))*W+x];o[y*W+x]=v/S}return o}
+/* Crown to apex in two clicks. The canal is traced from the apex upward; where the narrow canal line
+   fades for more than ~1 mm (pulp chamber, restoration, crown) is the orifice. From there to the cusp
+   tip the access is a straight line, so chamber shadows never bend the length. */
+function crownTrace(f,cusp,apex){
+  const full=liveWire(f,cusp,apex),n=full.length,raw=full.strength||[];
+  const st=raw.map((v,i)=>((raw[i-1]??v)+2*v+(raw[i+1]??v))/4);
+  /* distance from the cusp along the path, as a fraction of the whole */
+  const d=[0];for(let i=1;i<n;i++)d.push(d[i-1]+Math.hypot(full[i][0]-full[i-1][0],full[i][1]-full[i-1][1]));const fr=d.map(v=>v/(d[n-1]||1));
+  /* the orifice sits roughly a fifth to a half of the way from cusp to apex; inside that band, walk up from
+     the root and stop where the canal line fades for about 1 mm (the chamber or the top of the filling) */
+  const ref=st.filter((v,i)=>fr[i]>0.5&&fr[i]<0.92).sort((a,b)=>a-b),med=ref[Math.floor(ref.length/2)]||1;
+  const lo=fr.findIndex(v=>v>=0.2),hi=fr.findIndex(v=>v>=0.5);let ori=lo,weak=0;
+  for(let j=hi;j>=lo;j--){if(st[j]<0.4*med){if(++weak>=2){ori=j+1;break}}else weak=0}
+  ori=Math.min(n-2,Math.max(1,ori));
+  /* second pass: centre the orifice on the canal line across the root (within 1.5 mm), then trace only
+     orifice to apex, so the crown and chamber cannot pull the canal path sideways */
+  const O=snapAcross(f,full[ori],cusp,apex);
+  const canal=liveWire(f,O,apex),both=[cusp,...canal];both.strength=[0,...(canal.strength||[])];
+  return straightThen(f,cusp,both,1)}
+/* move a point sideways (across the root, within 1.5 mm) onto the canal line: darkest for an untreated canal, brightest for a filled one */
+function snapAcross(f,o0,cusp,apex){
+  const g=grayOf(f),sign=(f.pol&&f.pol[active])||-1,ax=apex[0]-cusp[0],ay=apex[1]-cusp[1],AL=Math.hypot(ax,ay)||1,ux=ax/AL,uy=ay/AL,nx=-uy,ny=ux,mm=1/mmpp(f);
+  const box=(X,Y)=>{let v=0,c=0;for(let a=-0.5*mm;a<=0.5*mm;a+=2)for(let b=-0.1*mm;b<=0.1*mm;b+=1){const x=Math.round(X+ux*a+nx*b),y=Math.round(Y+uy*a+ny*b);if(x>=0&&y>=0&&x<f.w&&y<f.h){v+=g[y*f.w+x];c++}}return c?v/c:null};
+  let best=0,bv=-Infinity;for(let o=-1.5*mm;o<=1.5*mm;o+=1){const v=box(o0[0]+nx*o,o0[1]+ny*o);if(v==null)continue;const sc=sign*v-Math.abs(o)/mm*4;if(sc>bv){bv=sc;best=o}}
+  return[+(o0[0]+nx*best).toFixed(1),+(o0[1]+ny*best).toFixed(1)]}
+function straightThen(f,cusp,full,ori){
+  const o=full[ori],m=Math.max(1,Math.ceil(Math.hypot(o[0]-cusp[0],o[1]-cusp[1])*mmpp(f)/0.5)),pts=[];
+  for(let i=0;i<=m;i++)pts.push([+(cusp[0]+(o[0]-cusp[0])*i/m).toFixed(1),+(cusp[1]+(o[1]-cusp[1])*i/m).toFixed(1)]);
+  return{pts:pts.concat(full.slice(ori+1)),full,ori}}
 function liveWire(f,a,b){
   const g=grayOf(f),d=Math.hypot(b[0]-a[0],b[1]-a[1]),pad=Math.max(60,d*.25);
   const x0=Math.max(0,Math.floor(Math.min(a[0],b[0])-pad)),y0=Math.max(0,Math.floor(Math.min(a[1],b[1])-pad)),x1=Math.min(f.w-1,Math.ceil(Math.max(a[0],b[0])+pad)),y1=Math.min(f.h-1,Math.ceil(Math.max(a[1],b[1])+pad));
@@ -266,7 +304,7 @@ function liveWire(f,a,b){
   function run(sign){const R=new Float32Array(W*H);let mx=0;for(let i=0;i<W*H;i++){R[i]=Math.max(0,-sign*R0[i]);if(R[i]>mx)mx=R[i]}
   const cost=new Float32Array(W*H);
   /* canals rarely stray far from the line between the clicks: a soft corridor keeps the path off nearby dark ligament lines */
-  const ax=(a[0]-x0)/k,ay=(a[1]-y0)/k,bx=(b[0]-x0)/k,by=(b[1]-y0)/k,L2=(bx-ax)**2+(by-ay)**2||1,cw=Math.max(8,0.3*Math.sqrt(L2));
+  const ax=(a[0]-x0)/k,ay=(a[1]-y0)/k,bx=(b[0]-x0)/k,by=(b[1]-y0)/k,L2=(bx-ax)**2+(by-ay)**2||1,cw=Math.max(8,Math.min(0.3*Math.sqrt(L2),2.5/mmpp(f)/k));
   for(let i=0;i<W*H;i++){const x=i%W,y=(i/W)|0,u=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(y-ay)*(by-ay))/L2)),dd=Math.hypot(x-ax-u*(bx-ax),y-ay-u*(by-ay))/cw;cost[i]=1/(0.02+R[i]/(mx||1))**2*(1+dd*dd)}
   const src=Math.round((a[1]-y0)/k)*W+Math.round((a[0]-x0)/k),dst=Math.round((b[1]-y0)/k)*W+Math.round((b[0]-x0)/k);
   const dist=new Float32Array(W*H).fill(Infinity),prev=new Int32Array(W*H).fill(-1),heap=[];dist[src]=0;
@@ -291,12 +329,13 @@ function liveWire(f,a,b){
   const at=(X,Y)=>{const x=Math.round((X-x0)/k),y=Math.round((Y-y0)/k);return x>=0&&y>=0&&x<W&&y<H?Bs[y*W+x]:null};
   for(let i=1;i<out.length-1;i++){const tx=out[i+1][0]-out[i-1][0],ty=out[i+1][1]-out[i-1][1],L=Math.hypot(tx,ty)||1,nx=-ty/L,ny=tx/L,m=at(...out[i]),l=at(out[i][0]+nx*off,out[i][1]+ny*off),r=at(out[i][0]-nx*off,out[i][1]-ny*off);
     if(m!=null&&l!=null&&r!=null){sc2+=sign*(m-Math.max(l,r)*(sign>0?1:0)-Math.min(l,r)*(sign<0?1:0));n++}}
-  return{out,score:n?sc2/n:-Infinity}}
+  /* how canal-like each point is: the strongest narrow-line response at it (chamber and crown give little) */
+  const strength=out.map(p=>{const x=Math.round((p[0]-x0)/k),y=Math.round((p[1]-y0)/k);if(x<1||y<1||x>=W-1||y>=H-1)return 0;let m=0;for(const E of maps.slice(0,2))m=Math.max(m,-sign*E[y*W+x]);return m});
+  return{out,score:n?sc2/n:-Infinity,strength}}
   let res;
   if(sign)res=run(sign);
   else{const w=run(1),bk=run(-1);res=w.score>=bk.score?w:bk;sign=res===w?1:-1;f.pol=f.pol||{};f.pol[active]=sign}
-  const out=res.out;
-  return out.map(p=>p.map(v=>+v.toFixed(1)))}
+  const out=res.out.map(p=>p.map(v=>+v.toFixed(1)));out.strength=res.strength;return out}
 
 /* ---- DICOM: uncompressed images only; patient fields are never read ---- */
 function readDicom(buf){
