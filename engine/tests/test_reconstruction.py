@@ -105,3 +105,36 @@ def test_tracer_export_with_rotated_films(tmp_path):
     _, loaded = load_case(f, "P")
     m = measure(reconstruct(loaded).points)
     assert m.length_mm == pytest.approx(measure(c).length_mm, abs=0.15)
+
+
+def _molar():
+    return {
+        "MB": curved_canal(straight_mm=12, radius_mm=6, arc_deg=35, plane_deg=180, depth_mm=8) + [-3, 0, 0],
+        "ML": curved_canal(straight_mm=11, radius_mm=7, arc_deg=30, plane_deg=150, depth_mm=3) + [-2.5, 0, 0],
+        "D": curved_canal(straight_mm=13, radius_mm=8, arc_deg=25, plane_deg=10, depth_mm=5.5) + [3, 0, 0],
+    }
+
+
+@pytest.mark.parametrize("angles", [[0, 20], [-20, 0, 20]])
+def test_alignment_removes_sensor_movement(angles):
+    from canal3d.register import reconstruct_tooth
+
+    canals = _molar()
+    rng = np.random.default_rng(3)
+    films = []
+    for i, a in enumerate(angles):
+        phi = 0 if i == 0 else np.radians(5 * (-1) ** i)
+        s = 1 if i == 0 else 1.02
+        shift = [0, 0] if i == 0 else [1.5, -1.0]
+        f = {}
+        for n, c in canals.items():
+            p = project(c, a)[np.linspace(0, len(c) - 1, 25).round().astype(int)]
+            p = p + rng.normal(0, 0.03, p.shape)
+            rot = np.array([[np.cos(phi), -np.sin(phi)], [np.sin(phi), np.cos(phi)]])
+            f[n] = s * p @ rot.T + shift
+        films.append(f)
+    res, poses = reconstruct_tooth(films, angles)
+    for n, c in canals.items():
+        assert measure(res[n].points).length_mm == pytest.approx(measure(c).length_mm, abs=0.3)
+    # film 2 was turned -5 degrees, so the correction applied is +5
+    assert poses[1]["rotation_deg"] == pytest.approx(5, abs=1)
