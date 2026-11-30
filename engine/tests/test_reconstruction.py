@@ -89,3 +89,19 @@ def test_case_file_round_trip(tmp_path):
     _, loaded = load_case(f)
     m = measure(reconstruct(loaded).points)
     assert m.length_mm == pytest.approx(measure(c).length_mm, abs=0.15)
+
+
+def test_tracer_export_with_rotated_films(tmp_path):
+    """tracings.json from the Canal Tracer page, roots running left-right."""
+    c = curved_canal(plane_deg=90)
+    views = []
+    for a in [0, 20]:
+        px = project(c, a) / 0.0148 + [300, 200]
+        px = np.vstack([px[::15], px[-1:]])[:, ::-1]  # film rotated 90 degrees
+        views.append({"image": f"{a}.jpg", "angle_deg": a, "mm_per_pixel": 0.0148,
+                      "marker_px": [200, 300], "canals_px": {"P": px.tolist(), "MB": []}})
+    f = tmp_path / "tracings.json"
+    f.write_text(json.dumps({"tool": "canal-tracer", "roots_run": "left-right", "views": views}))
+    _, loaded = load_case(f, "P")
+    m = measure(reconstruct(loaded).points)
+    assert m.length_mm == pytest.approx(measure(c).length_mm, abs=0.15)

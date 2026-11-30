@@ -1,0 +1,301 @@
+<title>Canal Tracer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clinical measuring instrument
+   IDEA the film viewer on an imaging workstation, with a ruler readout
+   PICTURE the radiograph itself, large, with traced canals drawn on it
+   COLOUR aluminium ground, black ink, orange pointer; dark night variant
+   TYPE Geist 500 + Geist
+   LAYOUT laptop: viewer left (about 65%), panel right; phone: title, viewer, panel */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1d1f21);--ink:light-dark(#111,#eceef0);--mute:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#c9ccd1,#33363b);--acc:#ff4f00;--view:#0c0d0e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+.wrap{min-height:100dvh}
+body{background:var(--bg);color:var(--ink);font:clamp(14px,1vw + 8px,16px)/1.5 Geist,system-ui,sans-serif;overflow-x:clip;margin:0}
+.wrap{padding-block:16px;max-height:100vh;padding-left:max(2vw,16px,env(safe-area-inset-left,0px));padding-right:max(2vw,16px,env(safe-area-inset-right,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr);height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:500}
+header p{margin:0;color:var(--mute);font-size:14px}
+.viewer{position:relative;background:var(--view);border-radius:10px;overflow:hidden;min-height:420px;touch-action:none}
+.viewer canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.tools{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.tools>*{pointer-events:auto}
+.seg{display:flex;background:rgba(20,21,23,.85);border-radius:8px;padding:3px;gap:2px}
+.seg button{background:none;color:#cfd3d8;border:0;border-radius:6px;padding:7px 11px;font:500 13px Geist,sans-serif;cursor:pointer;min-height:34px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button:hover{color:#fff}
+.hint{position:absolute;left:10px;bottom:10px;right:10px;color:#cfd3d8;font-size:13px;background:rgba(20,21,23,.8);padding:6px 10px;border-radius:6px;pointer-events:none}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px}
+h2{font-size:15px;margin:0 0 8px;font-weight:600}
+.films{display:flex;flex-direction:column;gap:6px}
+.film{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.film[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.film b{font-weight:500;overflow-wrap:anywhere;font-size:14px}
+.film label{font-size:13px;color:var(--mute);display:flex;gap:4px;align-items:center;white-space:nowrap}
+input,select{font:16px Geist,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.film input{width:68px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:500 14px Geist,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer;min-height:36px}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:4px}
+td{padding:5px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{width:62px;font-size:14px;padding:3px 5px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+tr.on td:first-child{font-weight:600}
+.canals tr{cursor:pointer}
+.big{font-size:clamp(20px,2.2vw,26px);letter-spacing:-.02em;font-weight:500}
+.mute{color:var(--mute);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.side{height:150px;position:relative}
+.side svg{position:absolute;inset:0;width:100%;height:100%}
+.drop{border:1px dashed var(--line);border-radius:8px;padding:10px;text-align:center;color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);height:auto;max-height:none}.viewer{height:62svh}aside{overflow:visible}}
+</style>
+
+<div class="wrap">
+<header><h1>Canal Tracer</h1><p>Trace canals on your sensor JPGs, check them against known lengths, and combine angled films into a 3D length. Films stay on this device.</p></header>
+
+<div class="viewer" id="viewer">
+  <canvas id="cv"></canvas>
+  <div class="tools">
+    <div class="seg" id="modes">
+      <button data-m="trace" aria-pressed="true">Trace</button>
+      <button data-m="marker">Marker</button>
+      <button data-m="cal">Calibrate</button>
+      <button data-m="pan">Pan</button>
+    </div>
+    <div class="seg">
+      <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button>
+    </div>
+    <div class="seg"><button id="undo">Undo point</button><button id="clr">Clear canal</button></div>
+  </div>
+  <div class="hint" id="hint"></div>
+</div>
+
+<aside>
+  <section>
+    <h2>Films</h2>
+    <div class="films" id="films"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="btn" for="file">Add JPG or DICOM</label><input id="file" type="file" accept="image/*,.dcm,application/dicom" multiple hidden>
+      <span class="mute">or drop them on the viewer</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Canals on this film</h2>
+    <table class="canals"><thead><tr><th>Canal</th><th>2D mm</th><th>True mm</th><th>Diff</th></tr></thead><tbody id="canals"></tbody></table>
+    <div class="row" style="margin-top:8px">
+      <select id="newName" aria-label="Canal name"><option>MB</option><option>MB2</option><option>DB</option><option>P</option><option>B</option><option>L</option><option>D</option><option>M</option><option>Single</option></select>
+      <button class="btn" id="addCanal">Add canal</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3D from angled films</h2>
+    <div id="three" class="cards"></div>
+    <div class="side" id="side"></div>
+    <p class="mute" id="threeNote"></p>
+  </section>
+
+  <section>
+    <h2>Scale</h2>
+    <div class="row">
+      <label class="mute" for="mmpp">mm per pixel</label><input id="mmpp" type="number" step="0.0001" value="0.0148" style="width:96px">
+      <label class="mute" for="orient">Roots run</label><select id="orient"><option value="v">up–down</option><option value="h">left–right</option></select>
+    </div>
+    <p class="mute" id="calNote">Vatech HD sensor: 14.8 µm pixels. DICOM files bring their own spacing. Calibrate with a file of known length to remove the cone's magnification.</p>
+  </section>
+
+  <section class="row">
+    <button class="btn pri" id="save">Save tracings (JSON)</button>
+    <label class="btn" for="load">Load tracings</label><input id="load" type="file" accept=".json,application/json" hidden>
+    <button class="btn" id="sample">Load sample</button>
+  </section>
+  <p class="mute" id="saveNote">The two sample films are simulated: a canal curving toward the beam, imaged at 0° and 20° mesial.</p>
+</aside>
+</div>
+
+<script>
+{
+const COLORS={MB:'#ff4f00',MB2:'#e11d74',DB:'#0a84ff',P:'#12a150',B:'#f5b800',L:'#8e44ad',D:'#00a3a3',M:'#c0392b',Single:'#ff4f00'};
+const col=n=>COLORS[n]||'#ff4f00';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),viewer=$('viewer');
+let films=[],cur=-1,mode='trace',active=null,view={s:1,x:0,y:0},calPts=[],drag=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=()=>films[cur];
+const mmpp=f=>((f&&f.spacing)||+$('mmpp').value||0.0148)/(f&&f.mag?f.mag:1);
+const plen=p=>{let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);return L};
+
+function hints(){const t={trace:'Click along the canal from orifice to apex. Scroll to zoom, hold Shift and drag to pan.',marker:'Click a fixed radiopaque marker on the sensor edge. It lines the films up.',cal:'Click both ends of an object of known length, then enter its length.',pan:'Drag to move the film. Scroll or use + and − to zoom.'};$('hint').textContent=F()?t[mode]:'Add JPG or DICOM files from your sensor software, or load the sample.'}
+
+function resize(){const r=viewer.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);draw()}
+function fit(){const f=F();if(!f)return;const r=viewer.getBoundingClientRect();view.s=Math.min(r.width/f.w,r.height/f.h)*.96;view.x=(r.width-f.w*view.s)/2;view.y=(r.height-f.h*view.s)/2;draw()}
+const toImg=(e)=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-view.x)/view.s,(e.clientY-r.top-view.y)/view.s]};
+
+function draw(){
+  const r=viewer.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);const f=F();if(!f)return hints();
+  ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.s,view.s);ctx.drawImage(f.img,0,0);
+  const lw=2/view.s;
+  for(const [n,p] of Object.entries(f.canals)){
+    ctx.strokeStyle=col(n);ctx.fillStyle=col(n);ctx.lineWidth=n===active?lw*1.4:lw;ctx.globalAlpha=n===active?1:.75;
+    ctx.beginPath();p.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();
+    p.forEach((q,i)=>{ctx.beginPath();ctx.arc(q[0],q[1],(i===0||i===p.length-1?4:2.5)/view.s,0,7);ctx.fill()});
+    if(p.length){const q=p[p.length-1];ctx.font=`${13/view.s}px Geist`;ctx.fillText(n,q[0]+7/view.s,q[1]-7/view.s)}
+  }
+  ctx.globalAlpha=1;
+  if(f.marker){const[m0,m1]=f.marker,k=10/view.s;ctx.strokeStyle='#fff';ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(m0-k,m1);ctx.lineTo(m0+k,m1);ctx.moveTo(m0,m1-k);ctx.lineTo(m0,m1+k);ctx.stroke()}
+  const cp=f.cal?[f.cal.a,f.cal.b]:calPts;
+  if(cp.length){ctx.strokeStyle='#ffd400';ctx.lineWidth=lw;ctx.setLineDash([6/view.s,4/view.s]);ctx.beginPath();ctx.moveTo(...cp[0]);if(cp[1])ctx.lineTo(...cp[1]);ctx.stroke();ctx.setLineDash([])}
+  ctx.restore();hints();
+}
+
+function renderFilms(){
+  $('films').innerHTML=films.length?films.map((f,i)=>`<div class="film" data-i="${i}" aria-current="${i===cur}"><b>${esc(f.name)}</b><label>Angle <input type="number" step="1" value="${f.angle}" data-a="${i}" aria-label="Tube angle in degrees, mesial positive">°</label></div>`).join(''):'<div class="drop">No films yet</div>';
+}
+function renderCanals(){
+  const f=F();if(!f){$('canals').innerHTML='';return}
+  const names=Object.keys(f.canals);
+  $('canals').innerHTML=names.map(n=>{const L=plen(f.canals[n])*mmpp(f),k=f.known[n];const d=k?L-k:null;
+    return`<tr class="${n===active?'on':''}" data-n="${esc(n)}"><td><span class="dot" style="background:${col(n)}"></span>${esc(n)}</td><td>${f.canals[n].length>1?L.toFixed(2):'–'}</td><td><input type="number" step="0.5" value="${k||''}" data-k="${esc(n)}" aria-label="True length of ${esc(n)} in mm"></td><td>${d==null||f.canals[n].length<2?'–':(d>0?'+':'')+d.toFixed(2)}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Add a canal, then click along it.</td></tr>';
+}
+
+/* ---- 3D: same method as engine/canal3d/geometry.py ---- */
+function catmull(p,n=10){if(p.length<3)return p;const q=[[2*p[0][0]-p[1][0],2*p[0][1]-p[1][1]],...p,[2*p.at(-1)[0]-p.at(-2)[0],2*p.at(-1)[1]-p.at(-2)[1]]],o=[];
+  for(let i=1;i<q.length-2;i++)for(let j=0;j<n;j++){const t=j/n,[a,b,c,d]=[q[i-1],q[i],q[i+1],q[i+2]];o.push([0,1].map(k=>.5*(2*b[k]+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(-a[k]+3*b[k]-3*c[k]+d[k])*t**3)))}
+  o.push(p.at(-1));return o}
+function interp(ys,xs,y){let lo=0,hi=ys.length-1;if(y<=ys[0])return xs[0];if(y>=ys[hi])return xs[hi];while(hi-lo>1){const m=(lo+hi)>>1;ys[m]<=y?lo=m:hi=m}const t=(y-ys[lo])/(ys[hi]-ys[lo]||1);return xs[lo]+t*(xs[hi]-xs[lo])}
+function smooth(v,sig){const r=Math.ceil(3*sig),k=[];for(let i=-r;i<=r;i++)k.push(Math.exp(-.5*(i/sig)**2));const S=k.reduce((a,b)=>a+b);return v.map((_,i)=>{let s=0;for(let j=-r;j<=r;j++)s+=k[j+r]*v[Math.min(v.length-1,Math.max(0,i+j))];return s/S})}
+function reconstruct(name){
+  const vs=films.filter(f=>(f.canals[name]||[]).length>=3&&Number.isFinite(+f.angle));
+  if(vs.length<2)return{need:'Trace this canal on at least two films with different angles.'};
+  const tans=vs.map(f=>Math.tan(+f.angle*Math.PI/180));if(Math.max(...tans)-Math.min(...tans)<Math.tan(5*Math.PI/180))return{need:'The films need at least 5° difference in tube angle.'};
+  const H=$('orient').value==='h';
+  const tr=vs.map(f=>{const m=f.marker||[0,0],s=mmpp(f);let p=f.canals[name].map(q=>[(q[0]-m[0])*s,(q[1]-m[1])*s]);if(H)p=p.map(q=>[q[1],q[0]]);p=catmull(p);if(p.at(-1)[1]<p[0][1])p=p.map(q=>[q[0],-q[1]]);return p});
+  const y0=Math.max(...tr.map(p=>p[0][1])),y1=Math.min(...tr.map(p=>p.at(-1)[1]));if(y1-y0<1)return{need:'The traces overlap by less than 1 mm along the root. Check the marker and orientation.'};
+  const ys=[];for(let y=y0;y<=y1+1e-9;y+=.1)ys.push(y);
+  const xs=tr.map(p=>{const Y=[],X=[];let last=-Infinity;for(const q of p)if(q[1]>last){Y.push(q[1]);X.push(q[0]);last=q[1]}return ys.map(y=>interp(Y,X,y))});
+  const n=vs.length,st=tans.reduce((a,b)=>a+b),stt=tans.reduce((a,b)=>a+b*b),det=n*stt-st*st;
+  let X=[],Z=[];ys.forEach((_,j)=>{let sx=0,stx=0;for(let i=0;i<n;i++){sx+=xs[i][j];stx+=tans[i]*xs[i][j]}X.push((stt*sx-st*stx)/det);Z.push(-(n*stx-st*sx)/det)});
+  X=smooth(X,5);Z=smooth(Z,5);
+  const pts=ys.map((y,i)=>[X[i],y,Z[i]]);let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(...[0,1,2].map(k=>pts[i][k]-pts[i-1][k]));
+  return{pts,L,films:vs.length}
+}
+function render3D(){
+  const n=active;const r=n?reconstruct(n):{need:'Pick a canal.'};
+  if(r.need){$('three').innerHTML='';$('side').innerHTML='';$('side').hidden=true;$('threeNote').textContent=r.need;return}
+  const lens=films.filter(f=>(f.canals[n]||[]).length>1).map(f=>plen(f.canals[n])*mmpp(f));
+  const k=films.map(f=>f.known[n]).find(Boolean);
+  $('three').innerHTML=`<div class="card"><div class="mute">${esc(n)} 3D length</div><div class="big">${r.L.toFixed(2)} mm</div></div><div class="card"><div class="mute">2D on single films</div><div class="big">${Math.min(...lens).toFixed(1)}–${Math.max(...lens).toFixed(1)}</div></div>`+(k?`<div class="card"><div class="mute">vs true ${k} mm</div><div class="big">${(r.L-k>0?'+':'')+(r.L-k).toFixed(2)}</div></div>`:'');
+  const el=$('side');el.hidden=false;const W=el.clientWidth,Hh=el.clientHeight,P=r.pts,pad=18;
+  const yr=[P[0][1],P.at(-1)[1]],xr=[Math.min(...P.map(p=>Math.min(p[0],p[2]))),Math.max(...P.map(p=>Math.max(p[0],p[2])))];
+  const half=(W-pad*3)/2,sc=Math.min((Hh-pad*2)/(yr[1]-yr[0]||1),half/((xr[1]-xr[0])||1)*.9);
+  const path=(k,ox)=>P.map((p,i)=>`${i?'L':'M'}${(ox+half/2+(p[k]-(xr[0]+xr[1])/2)*sc).toFixed(1)},${(pad+(p[1]-yr[0])*sc).toFixed(1)}`).join('');
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}"><path d="${path(0,pad)}" fill="none" stroke="${col(n)}" stroke-width="3" stroke-linecap="round"/><path d="${path(2,pad*2+half)}" fill="none" stroke="${col(n)}" stroke-width="3" stroke-linecap="round"/><text x="${pad}" y="${Hh-4}" fill="currentColor" font-size="13">Seen from buccal</text><text x="${pad*2+half}" y="${Hh-4}" fill="currentColor" font-size="13">Seen from mesial</text></svg>`;
+  $('threeNote').textContent=`From ${r.films} films. Same scale in both views; the right view shows the bucco-lingual curve a single film cannot.`;
+}
+function renderAll(){renderFilms();renderCanals();render3D();draw();try{localStorage.setItem('tracer',JSON.stringify(exportData()))}catch(e){}}
+
+/* ---- input ---- */
+cv.addEventListener('pointerdown',e=>{const f=F();if(!f)return;cv.setPointerCapture(e.pointerId);
+  if(mode==='pan'||e.shiftKey||e.button===1){drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};return}
+  const p=toImg(e);if(p[0]<0||p[1]<0||p[0]>f.w||p[1]>f.h)return;
+  if(mode==='trace'){if(!active){active=Object.keys(f.canals)[0]||'MB';f.canals[active]=f.canals[active]||[]}(f.canals[active]=f.canals[active]||[]).push(p.map(v=>+v.toFixed(1)))}
+  else if(mode==='marker')f.marker=p.map(v=>+v.toFixed(1));
+  else if(mode==='cal'){if(f.cal){f.cal=null;calPts=[]}calPts.push(p);if(calPts.length===2){f.cal={a:calPts[0],b:calPts[1]};calPts=[];askCal(f)}}
+  renderAll()});
+cv.addEventListener('pointermove',e=>{if(!drag)return;view.x=drag.vx+e.clientX-drag.x;view.y=drag.vy+e.clientY-drag.y;draw()});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=Math.exp(-e.deltaY*.0015);view.x=mx-(mx-view.x)*k;view.y=my-(my-view.y)*k;view.s*=k;draw()},{passive:false});
+const zoom=k=>{const r=viewer.getBoundingClientRect(),mx=r.width/2,my=r.height/2;view.x=mx-(mx-view.x)*k;view.y=my-(my-view.y)*k;view.s*=k;draw()};
+$('zin').onclick=()=>zoom(1.4);$('zout').onclick=()=>zoom(1/1.4);$('fit').onclick=fit;
+$('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));calPts=[];draw()};
+$('undo').onclick=()=>{const f=F();if(f&&active&&f.canals[active])f.canals[active].pop();renderAll()};
+$('clr').onclick=()=>{const f=F();if(f&&active)f.canals[active]=[];renderAll()};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Backspace'||(e.key==='z'&&(e.metaKey||e.ctrlKey))){e.preventDefault();$('undo').click()}});
+
+function askCal(f){const d=Math.hypot(f.cal.b[0]-f.cal.a[0],f.cal.b[1]-f.cal.a[1]);
+  $('calNote').innerHTML=`Calibration line: ${(d*(+$('mmpp').value)).toFixed(2)} mm at the sensor. True length <input id="calmm" type="number" step="0.5" style="width:80px" aria-label="True length in mm"> mm <button class="btn" id="calok">Apply</button>`;
+  $('calok').onclick=()=>{const t=+$('calmm').value;if(!t)return;f.mag=d*(+$('mmpp').value)/t;$('calNote').textContent=`${f.name}: magnification ${f.mag.toFixed(3)} (${((f.mag-1)*100).toFixed(1)}%). Lengths on this film are now corrected.`;renderAll()}}
+
+$('films').addEventListener('click',e=>{if(e.target.dataset.a!=null)return;const d=e.target.closest('.film');if(!d)return;cur=+d.dataset.i;const f=F();if(!(active in f.canals))active=Object.keys(f.canals)[0]||null;fit();renderAll()});
+$('films').addEventListener('change',e=>{const i=e.target.dataset.a;if(i!=null){films[i].angle=+e.target.value;renderAll()}});
+$('canals').addEventListener('click',e=>{if(e.target.dataset.k!=null)return;const t=e.target.closest('tr[data-n]');if(t){active=t.dataset.n;renderAll()}});
+$('canals').addEventListener('change',e=>{const n=e.target.dataset.k;if(n!=null){films.forEach(f=>{if(n in f.canals)f.known[n]=+e.target.value||null});renderAll()}});
+$('addCanal').onclick=()=>{const f=F();if(!f)return;const n=$('newName').value;f.canals[n]=f.canals[n]||[];active=n;mode='trace';[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.m==='trace'));renderAll()};
+$('mmpp').onchange=$('orient').onchange=renderAll;
+
+function addImage(name,src,extra){return new Promise(res=>{const img=new Image();img.onload=()=>{const old=films.findIndex(f=>f.name===name);const f=Object.assign({name,img,w:img.naturalWidth,h:img.naturalHeight,angle:0,canals:{},known:{},marker:null,mag:1,cal:null},extra||{});if(old>=0){f.canals=films[old].canals;f.known=films[old].known;f.angle=films[old].angle;f.marker=films[old].marker;f.mag=films[old].mag;films[old]=f;cur=old}else{films.push(f);cur=films.length-1}res()};img.src=src})}
+async function addFiles(list){if(list.length&&films.some(f=>f.sample)){films=films.filter(f=>!f.sample);cur=-1;active=null}for(const file of list){const pend=pending[file.name];
+    if(/\.dcm$/i.test(file.name)||file.type==='application/dicom'){const d=readDicom(await file.arrayBuffer());if(d.error){$('saveNote').textContent=`${file.name}: ${d.error}`;continue}await addImage(file.name,d.src,Object.assign({spacing:d.spacing},pend||{}))}
+    else if(file.type.startsWith('image/'))await addImage(file.name,URL.createObjectURL(file),pend);
+    delete pending[file.name]}active=Object.keys(F()?.canals||{})[0]||null;fit();renderAll()}
+$('file').onchange=e=>addFiles(e.target.files);
+viewer.addEventListener('dragover',e=>e.preventDefault());viewer.addEventListener('drop',e=>{e.preventDefault();addFiles(e.dataTransfer.files)});
+
+/* ---- DICOM: uncompressed images only; patient fields are never read ---- */
+function readDicom(buf){
+  const v=new DataView(buf),u8=new Uint8Array(buf);let o=132;
+  if(buf.byteLength<132||String.fromCharCode(...u8.slice(128,132))!=='DICM')return{error:'not a DICOM file'};
+  const long=new Set(['OB','OW','OF','SQ','UT','UN','UC','UR','OD','OL','OV','SV','UV']);let explicit=true,ts='',tags={};
+  const str=(a,n)=>String.fromCharCode(...u8.slice(a,a+n)).replace(/\0/g,'').trim();
+  function skipUndef(){let depth=1;while(o<buf.byteLength-8&&depth){const g=v.getUint16(o,true),e=v.getUint16(o+2,true);if(g===0xFFFE){const L=v.getUint32(o+4,true);o+=8;if(e===0xE0DD||e===0xE00D){if(e===0xE0DD)depth--;continue}if(L!==0xFFFFFFFF)o+=L;continue}readEl()}}
+  function readEl(){const g=v.getUint16(o,true),e=v.getUint16(o+2,true);let vr='',L;
+    if(explicit||g===2){vr=str(o+4,2);if(long.has(vr)){L=v.getUint32(o+8,true);o+=12}else{L=v.getUint16(o+6,true);o+=8}}else{L=v.getUint32(o+4,true);o+=8;if(g===0x7FE0)vr='OW'}
+    const key=g.toString(16).padStart(4,'0')+e.toString(16).padStart(4,'0');
+    if(L===0xFFFFFFFF){if(key==='7fe00010'){tags[key]={encap:true};o=buf.byteLength;return}skipUndef();return}
+    if(['00020010','00280010','00280011','00280100','00280030','00181164','00280004','00280103'].includes(key)||key==='7fe00010')tags[key]={o,L,vr};
+    if(key==='00020010'){ts=str(o,L);explicit=ts!=='1.2.840.10008.1.2'}
+    o+=L}
+  try{while(o<buf.byteLength-8&&!tags['7fe00010'])readEl()}catch(err){return{error:'could not read this DICOM file'}}
+  const px=tags['7fe00010'];if(!px)return{error:'no image inside'};
+  if(px.encap||(ts&&!['1.2.840.10008.1.2','1.2.840.10008.1.2.1'].includes(ts)))return{error:'compressed DICOM; export uncompressed from EzDent-i, or use JPG'};
+  const R=v.getUint16(tags['00280010'].o,true),C=v.getUint16(tags['00280011'].o,true),bits=v.getUint16(tags['00280100'].o,true);
+  const sp=tags['00280030']||tags['00181164'];const spacing=sp?parseFloat(str(sp.o,sp.L).split('\\')[0]):null;
+  const inv=tags['00280004']&&str(tags['00280004'].o,tags['00280004'].L)==='MONOCHROME1';
+  const n=R*C,raw=bits===16?new Uint16Array(buf.slice(px.o,px.o+n*2)):u8.subarray(px.o,px.o+n);
+  let lo=Infinity,hi=-Infinity;for(let i=0;i<n;i++){const x=raw[i];if(x<lo)lo=x;if(x>hi)hi=x}
+  const c=document.createElement('canvas');c.width=C;c.height=R;const g=c.getContext('2d'),im=g.createImageData(C,R),k=255/((hi-lo)||1);
+  for(let i=0;i<n;i++){let x=(raw[i]-lo)*k;if(inv)x=255-x;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=x;im.data[i*4+3]=255}
+  g.putImageData(im,0,0);return{src:c.toDataURL('image/png'),spacing}}
+
+/* ---- save / load ---- */
+let pending={};
+function exportData(){return{tool:'canal-tracer',mm_per_pixel_sensor:+$('mmpp').value,roots_run:$('orient').value==='h'?'left-right':'up-down',views:films.filter(f=>!f.sample).map(f=>({image:f.name,angle_deg:f.angle,mm_per_pixel:+mmpp(f).toFixed(6),magnification:+f.mag.toFixed(4),pixel_spacing_mm:f.spacing||null,marker_px:f.marker,known_mm:f.known,canals_px:f.canals}))}}
+$('save').onclick=async()=>{const d=exportData();if(!d.views.length){$('saveNote').textContent='Add your own films first. The sample is not saved.';return}
+  const data=JSON.stringify(d,null,1);let dl=null;try{dl=await window.claude?.use?.('downloads')}catch(_){}
+  try{if(dl)await dl.save({filename:'tracings.json',data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='tracings.json';a.click()}
+    $('saveNote').textContent='Saved tracings.json. It holds your clicks and settings, not the images or any patient details.'}
+  catch(_){$('saveNote').textContent='The file was not saved.'}};
+$('load').onchange=async e=>{const t=await e.target.files[0].text();let d;try{d=JSON.parse(t)}catch(_){$('saveNote').textContent='That file is not a tracings JSON.';return}
+  $('mmpp').value=d.mm_per_pixel_sensor||0.0148;$('orient').value=d.roots_run==='left-right'?'h':'v';
+  for(const v of d.views||[]){const extra={angle:v.angle_deg||0,canals:v.canals_px||{},known:v.known_mm||{},marker:v.marker_px||null,mag:v.magnification||1};const f=films.find(x=>x.name===v.image);if(f)Object.assign(f,extra);else pending[v.image]=extra}
+  const miss=Object.keys(pending);$('saveNote').textContent=miss.length?`Now add the images: ${miss.join(', ')}`:'Tracings loaded.';renderAll()};
+
+/* ---- simulated sample: canal curving toward the beam ---- */
+function sampleFilm(angle){const W=1605,H=2215,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  g.fillStyle='#5a5a5a';g.fillRect(0,0,W,H);const t=Math.tan(angle*Math.PI/180),S=1/0.0148,ox=760,oy=300;
+  const canal=[];for(let s=0;s<=10;s+=.25)canal.push([0,s,6]);for(let j=1;j<=18;j++){const a=j/18*50*Math.PI/180;canal.push([5*(1-Math.cos(a))*0,10+5*Math.sin(a),6+5*(1-Math.cos(a))])}
+  const pr=p=>[ox+(p[0]-p[2]*t)*S,oy+p[1]*S];
+  g.fillStyle='#9a9a9a';g.beginPath();g.ellipse(ox-6*t*S,oy+5*S,7*S,8*S,0,0,7);g.fill();
+  g.fillStyle='#8a8a8a';g.beginPath();const tip=pr(canal.at(-1));g.moveTo(ox-4*S-6*t*S,oy+8*S);g.quadraticCurveTo(tip[0]-3*S,tip[1]-2*S,tip[0],tip[1]+.6*S);g.quadraticCurveTo(tip[0]+3*S,tip[1]-2*S,ox+4*S-6*t*S,oy+8*S);g.fill();
+  g.strokeStyle='#4a4a4a';g.lineWidth=.35*S;g.lineCap='round';g.beginPath();canal.map(pr).forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke();
+  g.fillStyle='#fff';g.beginPath();g.arc(ox+9*S,oy-2*S,.6*S,0,7);g.fill();
+  const im=g.getImageData(0,0,W,H),d=im.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*38;d[i]+=n;d[i+1]+=n;d[i+2]+=n}g.putImageData(im,0,0);
+  const idx=[0,10,20,30,38,41,43,45,47,49,51,53,55,canal.length-1].filter(i=>i<canal.length);
+  return{src:c.toDataURL('image/jpeg',.85),pts:idx.map(i=>pr(canal[i]).map(v=>+v.toFixed(1))),marker:[ox+9*S,oy-2*S]}}
+async function loadSample(){films=films.filter(f=>!f.sample);for(const a of [0,20]){const s=sampleFilm(a);await addImage(`Sample ${a}°`,s.src,{sample:true,angle:a,canals:{P:s.pts},known:{P:14.36},marker:s.marker})}cur=films.findIndex(f=>f.sample);active='P';fit();renderAll()}
+$('sample').onclick=loadSample;
+
+new ResizeObserver(()=>{resize();render3D()}).observe(viewer);
+loadSample();
+}
+</script>

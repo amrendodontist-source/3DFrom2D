@@ -24,6 +24,17 @@ the canal and rebuild its 3D path.
 3. **App** for Android, iOS and Windows: x-ray library, tracing, rotatable 3D
    view, PDF report.
 
+## Canal Tracer
+
+`tracer/index.html` is a single-page tool that opens in any browser. Load JPG or
+uncompressed DICOM films (DICOM spacing is read from the file; patient fields are
+never read), trace canals, enter known lengths, set each film's tube angle, and it
+shows the 3D length live. Its saved `tracings.json` feeds the engine:
+
+```
+python -m canal3d tracings.json --canal MB
+```
+
 ## How it works
 
 See the docstring in [`engine/canal3d/geometry.py`](engine/canal3d/geometry.py).

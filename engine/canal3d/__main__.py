@@ -17,10 +17,11 @@ from .metrics import measure
 def main() -> None:
     ap = argparse.ArgumentParser(prog="canal3d")
     ap.add_argument("case", help="case JSON file with traced points")
+    ap.add_argument("--canal", help="canal name (MB, MB2, DB, P...) for a tracings.json from the Canal Tracer")
     ap.add_argument("--out", help="write the 3D centreline and results to this JSON file")
     args = ap.parse_args()
 
-    data, views = load_case(args.case)
+    data, views = load_case(args.case, args.canal)
     rec = reconstruct(views)
     m3 = measure(rec.points)
 
